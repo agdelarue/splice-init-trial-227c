@@ -1,0 +1,104 @@
+name: SPLICE scope
+# Reusable (called by a SPLICE repository's PR Merge workflow, job `scope`): classifies the complete PR diff, or the
+# exact commit, into the suites the caller's jobs run, with the SPLICE installed in the checked-out commit. On a pull
+# request it first checks, with the SPLICE installed at the PR's base, that the PR leaves the base's SPLICE-owned files
+# unchanged unless it is an upgrade, whose files the upgrade Lead's proof verifies against its release.
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: >-
+          The runner for this workflow's jobs: a label such as ubuntu-latest, or a JSON list of labels for
+          self-hosted runners, such as ["self-hosted", "linux"] (config ci.runsOn)
+        required: false
+        default: ubuntu-latest
+        type: string
+      ref:
+        description: Exact default-branch commit to validate with every suite (empty on pull_request events)
+        required: false
+        default: ""
+        type: string
+      suites:
+        description: Optional comma-separated suite subset (a targeted run)
+        required: false
+        default: ""
+        type: string
+      check-kit:
+        description: >-
+          On a pull request, check with the base's installed SPLICE that the PR leaves the base's SPLICE-owned files
+          unchanged unless it moves the pin (an upgrade)
+        required: false
+        default: true
+        type: boolean
+    outputs:
+      mode:
+        value: ${{ jobs.scope.outputs.mode }}
+      suites:
+        description: JSON list of the selected suites; a caller job runs when its suite is in it
+        value: ${{ jobs.scope.outputs.suites }}
+      areas:
+        value: ${{ jobs.scope.outputs.areas }}
+      candidate:
+        value: ${{ jobs.scope.outputs.candidate }}
+      base:
+        value: ${{ jobs.scope.outputs.base }}
+      targeted:
+        value: ${{ jobs.scope.outputs.targeted }}
+      project:
+        description: >-
+          JSON object the project's ci.scopeCommand printed for this selection (`{}` without one), computed in this job
+          on the caller's runner and checkout
+        value: ${{ jobs.scope.outputs.project }}
+
+permissions:
+  contents: read
+
+jobs:
+  scope:
+    name: CI scope
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.scope.outputs.mode }}
+      suites: ${{ steps.scope.outputs.suites }}
+      areas: ${{ steps.scope.outputs.areas }}
+      candidate: ${{ steps.scope.outputs.candidate }}
+      base: ${{ steps.scope.outputs.base }}
+      targeted: ${{ steps.scope.outputs.targeted }}
+      project: ${{ steps.scope.outputs.project }}
+    defaults:
+      run:
+        working-directory: repo
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          path: repo
+          persist-credentials: false
+      # The base's SPLICE, never the PR's, compares the PR's SPLICE-owned files with the base's while the PR keeps the
+      # base's pin; an upgrade (a moved pin) runs the PR's own check that its installed files name the new pin.
+      - name: Check SPLICE's files against the base
+        if: inputs.check-kit && github.event_name == 'pull_request'
+        env:
+          CI_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          pin() {
+            git show "$1:.splice/config.json" | python3 -c \
+              'import json, sys; c = json.load(sys.stdin); print(c.get("spliceVersion"), c.get("spliceCommit"))'
+          }
+          if [ "$(pin "$CI_BASE")" = "$(pin HEAD)" ]; then
+            mkdir -p ../base
+            git archive "$CI_BASE" .github/skills/splice-cli | tar -x -C ../base
+            PYTHONDONTWRITEBYTECODE=1 python3 ../base/.github/skills/splice-cli/scripts/splice.py ci kit-check --base "$CI_BASE"
+          else
+            python3 .github/skills/splice-cli/scripts/splice.py ci kit-check --base "$CI_BASE"
+          fi
+      # A PR runs the fast gate: the PR suites its complete diff selects. An exact commit runs every suite.
+      - name: Classify the complete PR diff or the exact commit
+        id: scope
+        env:
+          CI_REF: ${{ inputs.ref }}
+          CI_SUITES: ${{ inputs.suites }}
+        run: python3 .github/skills/splice-cli/scripts/splice.py ci scope --ref "$CI_REF" --suites "$CI_SUITES"

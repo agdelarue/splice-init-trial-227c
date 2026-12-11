@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "spliceVersion": "0.36.0",
+  "spliceCommit": "2a3a854b9d70ab90666e94edccd2f022f65ede35",
+  "defaultBranch": "main",
+  "branchPrefix": "agents/",
+  "labels": {
+    "intake": "agent-intake",
+    "ready": "agent-ready",
+    "taken": "agent-taken",
+    "queued": "queued-for-ci",
+    "fullFailure": "ci-full-failure",
+    "runnerFailure": "ci-runner-failure",
+    "dependencies": "dependencies",
+    "security": "security",
+    "learningsDigest": "learnings-digest",
+    "learningsCollected": "learnings-collected",
+    "upgrade": "splice-upgrade"
+  },
+  "project": null,
+  "delivery": {
+    "trustedAuthors": [
+      "agdelarue"
+    ],
+    "statusPrefix": "splice/delivery"
+  },
+  "executionProfiles": null,
+  "specs": {
+    "root": "docs",
+    "domain": "splice-init-trial-227c"
+  },
+  "research": "research",
+  "ci": {
+    "workflow": ".github/workflows/pr-merge.yml",
+    "fullWorkflow": ".github/workflows/preview-release.yml",
+    "workflowAliases": [],
+    "fullWorkflowAliases": [],
+    "runsOn": "ubuntu-latest",
+    "gateJob": "gate / CI gate",
+    "alwaysJobs": [
+      "scope"
+    ],
+    "suites": {
+      "checks": {
+        "jobs": [
+          "test"
+        ],
+        "stages": [
+          "local",
+          "pr",
+          "full"
+        ],
+        "local": "python3 .github/skills/splice-cli/scripts/splice.py specs --base \"\""
+      },
+      "specs": {
+        "jobs": [
+          "specs"
+        ],
+        "stages": [
+          "pr",
+          "full"
+        ]
+      }
+    },
+    "fullRunIntervalHours": 4,
+    "areas": {
+      "specs": [
+        "specs"
+      ],
+      "docs": [],
+      "full": [
+        "*"
+      ]
+    },
+    "areaRules": [
+      {
+        "area": "full",
+        "paths": [
+          ".github/",
+          ".splice/"
+        ]
+      },
+      {
+        "area": "specs",
+        "paths": [
+          "docs/"
+        ]
+      },
+      {
+        "area": "docs",
+        "paths": [
+          "research/",
+          "*.md",
+          "LICENSE"
+        ]
+      }
+    ]
+  },
+  "issueBindingKey": "splice-issue"
+}

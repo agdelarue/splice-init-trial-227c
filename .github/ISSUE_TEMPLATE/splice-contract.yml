@@ -1,0 +1,107 @@
+name: Contract
+description: Define one bounded, verifiable piece of work for a Delivery Lead.
+labels:
+  - agent-intake
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The Factory Assistant writes and validates contracts; submitting an issue is not an approval.
+        Use native parent/sub-issue, blocking and milestone fields for grouping, ordering and release membership.
+        Do not include credentials, secrets or private connection tokens.
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What will be true when the work is done, and why it matters. For afk-fix, the symptom and its reproduction.
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      description: |
+        The prefix is the mode: hitl- works with the human in plain chat in the Lead's own chat; afk- works alone.
+        afk-research: one new research/<date>-<slug>/ folder through a PR (report, mock variants, prototype,
+        measurements); it never chooses between options.
+        hitl-decide: a decision record agreed with the human, one comment on this issue; no PR; Tier critical.
+        hitl-spec: spec changes under the specs root (and the root README overview entry) shaped with the human in
+        the Lead's chat, through a PR; the contract states the area and goal, not the spec content; Tier critical.
+        afk-spec: spec changes under the specs root (and the root README overview entry) from an accepted decision
+        record or from code truth, through a PR.
+        afk-deliver: code for approved requirements, or changes touching no specified behavior, through a PR.
+        afk-fix: a bug or CI fix with its regression test, through a PR.
+        Changing the Kind is an amendment needing the human's approval.
+      options:
+        - afk-research
+        - hitl-decide
+        - hitl-spec
+        - afk-spec
+        - afk-deliver
+        - afk-fix
+    validations:
+      required: true
+  - type: textarea
+    id: boundaries
+    attributes:
+      label: Boundaries
+      description: |
+        Decided: the human's decisions; the Lead builds on them and never reopens them unless the human does.
+        In scope and Out of scope name allowed paths, operations and environments, and every exclusion.
+        Anything outside them, or a goal the Lead cannot reach within them, pauses the Lead toward the Factory
+        Assistant. Authorize any separate model sessions here, naming their model; otherwise the Lead
+        delegates only to sub-agents that inherit its model. A spec contract states its overview part here: the
+        overview material the human chose, or none; none never waives aligning pages covering a changed spec.
+      value: |
+        **Decided:**
+        - The human's decision, with its source, or none
+
+        **In scope:**
+        - Paths, operations and environments the work may touch
+
+        **Out of scope:**
+        - Every exclusion
+    validations:
+      required: true
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Acceptance criteria
+      description: |
+        One row per criterion; every criterion is required. Judged by starts with hard: (a tool or test),
+        agentic: (an independent review) or human: @login (that GitHub account's sign-off, asked last).
+        afk-research names its research/<date>-<slug>/ folder; hitl-decide has a human: criterion accepting the
+        decision record; hitl-spec has a human: criterion accepting the final spec diff on the proven head;
+        afk-spec has an agentic: criterion that the spec matches its source; afk-deliver has a
+        hard: spec-conformance criterion naming the requirement IDs, or one stating that no specified behavior
+        changes; afk-fix requires a regression test that fails before the fix and passes after.
+        Every criterion of a PR is provable before merge. CI, premerge and merge are workflow-owned; never add
+        them as criteria. Escape literal pipes as \|.
+      value: |
+        | AC | Criterion | Judged by | Evidence |
+        |---|---|---|---|
+        | AC-1 | The observable result, including failure behavior | hard: the test or command | Command and result |
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: References
+      description: |
+        Inputs (decision records, research folders, specs), related issues and blockers, or "none".
+        For each blocker, state whether it is a technical prerequisite or intentional sequencing and why, and set
+        the native blocking relationship too.
+    validations:
+      required: true
+  - type: input
+    id: tier_budget
+    attributes:
+      label: Tier and Budget
+      description: |
+        Required on every contract: <tier>, <AI credits>. routine means low-complexity, low-risk wording,
+        guidance and small changes; standard means usual features and fixes; critical means key decisions,
+        hard problems, high stakes and every hitl- contract. With execution profiles (executionProfiles in
+        .splice/config.json), the model follows the Tier. The Budget limits AI-credit spend, not reasoning effort.
+      placeholder: standard, 600
+    validations:
+      required: true

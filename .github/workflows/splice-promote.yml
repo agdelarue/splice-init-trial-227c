@@ -1,0 +1,38 @@
+name: SPLICE comment promote
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        type: string
+        default: ubuntu-latest
+    secrets:
+      release_token:
+        description: Optional token with workflows permission, contents write and actions read
+        required: false
+
+permissions:
+  contents: write
+  actions: read
+  issues: write
+
+jobs:
+  promote:
+    name: Comment promote
+    if: github.event_name == 'issue_comment' && github.event.action == 'created' && github.event.comment.body == '/promote' && !github.event.issue.pull_request && github.event.issue.state == 'open'
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: repo
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: repo
+          persist-credentials: false
+      - name: Verify the request and promote its exact preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SPLICE_RELEASE_TOKEN: ${{ secrets.release_token }}
+        run: python3 .github/skills/splice-cli/scripts/splice.py ci promote --run "$GITHUB_RUN_ID"

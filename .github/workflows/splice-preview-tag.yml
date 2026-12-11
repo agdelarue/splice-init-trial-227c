@@ -1,0 +1,56 @@
+name: SPLICE preview tag
+# Reusable (called by a SPLICE repository's Preview Release workflow, job `tag-preview`, which grants
+# `contents: write`): tags the validated commit as the next preview.
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: >-
+          The runner for this workflow's jobs: a label such as ubuntu-latest, or a JSON list of labels for
+          self-hosted runners, such as ["self-hosted", "linux"] (config ci.runsOn)
+        required: false
+        default: ubuntu-latest
+        type: string
+      candidate:
+        required: true
+        type: string
+      validated:
+        description: The commit the CI gate validated
+        required: true
+        type: string
+    secrets:
+      release_token:
+        description: >-
+          Optional token with the `workflows` permission, plus contents write and actions read. GitHub refuses a
+          GITHUB_TOKEN-created tag on a commit whose workflow files differ from every branch tip (a workflow change
+          merged during the run); this token avoids that.
+        required: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  tag:
+    name: Tag preview
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: repo
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: repo
+          persist-credentials: false
+      - name: Tag the validated commit as the next preview
+        env:
+          GH_TOKEN: ${{ secrets.release_token || github.token }}
+          CANDIDATE: ${{ inputs.candidate }}
+          VALIDATED: ${{ inputs.validated }}
+        run: >-
+          python3 .github/skills/splice-cli/scripts/splice.py ci preview-tag
+          --ref "$CANDIDATE" --validated-ref "$VALIDATED"
+          --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"

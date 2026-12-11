@@ -1,0 +1,54 @@
+name: SPLICE full select
+# Reusable (called by a SPLICE repository's Preview Release workflow, job `select`, which grants `actions: write`):
+# skips (empty candidate) a head that is no longer the default-branch head or that a full run already tested, and any
+# non-release head within the interval after the last started full validation. A newer agreeing declared release
+# version bypasses only the interval. Skips cancel the caller's run, which selection, the merge freeze and the
+# failure reporter all ignore. It never waits.
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: >-
+          The runner for this workflow's jobs: a label such as ubuntu-latest, or a JSON list of labels for
+          self-hosted runners, such as ["self-hosted", "linux"] (config ci.runsOn)
+        required: false
+        default: ubuntu-latest
+        type: string
+      ref:
+        description: Candidate commit (the dispatched ref or the pushed head)
+        required: true
+        type: string
+    outputs:
+      candidate:
+        value: ${{ jobs.select.outputs.candidate }}
+      suites:
+        value: ${{ jobs.select.outputs.suites }}
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  select:
+    name: Select
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: 10
+    outputs:
+      candidate: ${{ steps.select.outputs.candidate }}
+      suites: ${{ steps.select.outputs.suites }}
+    defaults:
+      run:
+        working-directory: repo
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: repo
+          persist-credentials: false
+      - name: Select the untested default-branch head or the dispatched commit
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE: ${{ inputs.ref }}
+        run: python3 .github/skills/splice-cli/scripts/splice.py ci full-candidate --ref "$CANDIDATE" --run "$GITHUB_RUN_ID"

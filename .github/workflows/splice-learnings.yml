@@ -1,0 +1,43 @@
+name: SPLICE learnings digest
+# Reusable (called by a SPLICE repository's Learnings Digest workflow, job `digest`, which grants `issues: write`):
+# mechanical aggregation of closure learnings into one notification issue for Factory Assistant triage; it runs no
+# agent and files no contract.
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: >-
+          The runner for this workflow's jobs: a label such as ubuntu-latest, or a JSON list of labels for
+          self-hosted runners, such as ["self-hosted", "linux"] (config ci.runsOn)
+        required: false
+        default: ubuntu-latest
+        type: string
+      dry_run:
+        description: Render the digest in the log without writing anything
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  digest:
+    name: Learnings Digest
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: repo
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: repo
+          persist-credentials: false
+      - name: Aggregate uncollected closure learnings
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: python3 .github/skills/splice-cli/scripts/splice.py learnings $DRY_RUN

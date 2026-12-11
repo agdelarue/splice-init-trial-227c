@@ -1,0 +1,92 @@
+name: SPLICE dependency dashboard
+# Renovate performs lookup only, even with a write-capable token. SPLICE publishes the notification and uses
+# ordinary lifecycle filing/amendment for Draft ecosystem contracts, never stepping the delivery queue.
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: >-
+          The runner for this workflow's jobs: a label such as ubuntu-latest, or a JSON list of labels for
+          self-hosted runners, such as ["self-hosted", "linux"] (config ci.runsOn)
+        required: false
+        default: ubuntu-latest
+        type: string
+    secrets:
+      project_token:
+        description: >-
+          Token of a delivery.trustedAuthors account, with issues write and delivery Project write access for Draft
+          filing and amendment (the Renovate App token is for detection only)
+        required: false
+      renovate_token:
+        description: >-
+          Optional token Renovate runs with, such as a GitHub App installation token or a fine-grained token; the job
+          token when absent
+        required: false
+      renovate_app_id:
+        description: >-
+          Optional GitHub App ID, with renovate_app_private_key: the job mints that App's installation token for
+          Renovate (a token minted in another caller job cannot be passed, since GitHub drops masked job outputs)
+        required: false
+      renovate_app_private_key:
+        description: The GitHub App's private key, with renovate_app_id
+        required: false
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+jobs:
+  dashboard:
+    name: Dependency Dashboard
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: repo
+    env:
+      # Secrets are unavailable in step conditions; this flag is not secret.
+      MINT_APP_TOKEN: ${{ secrets.renovate_app_id != '' && secrets.renovate_app_private_key != '' }}
+      RENOVATE_LOG_FILE: /tmp/splice-renovate-${{ github.run_id }}-${{ github.run_attempt }}.jsonl
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+          path: repo
+      - name: Mint the GitHub App token
+        id: app
+        if: env.MINT_APP_TOKEN == 'true'
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.renovate_app_id }}
+          private-key: ${{ secrets.renovate_app_private_key }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          package-manager-cache: false
+      - name: Detect pending dependency updates
+        env:
+          # The caller's App, else its token, else the job token.
+          RENOVATE_TOKEN: ${{ steps.app.outputs.token || secrets.renovate_token || github.token }}
+          RENOVATE_PLATFORM: github
+          RENOVATE_REPOSITORIES: ${{ github.repository }}
+          RENOVATE_ONBOARDING: "false"
+          RENOVATE_REQUIRE_CONFIG: required
+          RENOVATE_DRY_RUN: lookup
+          RENOVATE_MINIMUM_RELEASE_AGE: 7 days
+          # Keep the repository's own-pin age exception, but never disable or accept undated age checks.
+          RENOVATE_FORCE: '{"minimumReleaseAgeBehaviour":"timestamp-required","internalChecksFilter":"strict"}'
+          RENOVATE_LOG_FILE_LEVEL: debug
+          LOG_LEVEL: info
+        # Pinned; a SPLICE release moves it.
+        run: npx --yes renovate@44.257.5
+      - name: File or refresh Draft ecosystem upgrade contracts
+        env:
+          GH_TOKEN: ${{ secrets.project_token || github.token }}
+        run: python3 .github/skills/splice-cli/scripts/splice.py dependencies --renovate-log "$RENOVATE_LOG_FILE"
+      - name: Remove the lookup log
+        if: always()
+        run: rm -f -- "$RENOVATE_LOG_FILE"

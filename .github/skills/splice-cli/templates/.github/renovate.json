@@ -1,0 +1,41 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Lookup-only Dependency Dashboard: SPLICE files Draft ecosystem contracts for review, never a branch or PR",
+  "extends": [
+    "config:recommended"
+  ],
+  "dependencyDashboard": true,
+  "dependencyDashboardApproval": true,
+  "vulnerabilityAlerts": {
+    "enabled": false
+  },
+  "minimumReleaseAge": "7 days",
+  "minimumReleaseAgeBehaviour": "timestamp-required",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "SPLICE itself: the release or preview release this repository pins (spliceVersion in .splice/config.json)",
+      "managerFilePatterns": [
+        "/^\\.splice/config\\.json$/"
+      ],
+      "matchStrings": [
+        "\"spliceVersion\":\\s*\"(?<currentValue>\\d+\\.\\d+\\.\\d+(?:-preview\\.\\d+)?)\""
+      ],
+      "depNameTemplate": "{{SPLICE_REPOSITORY}}",
+      "packageNameTemplate": "{{SPLICE_REPOSITORY}}",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "semver",
+      "extractVersionTemplate": "^v?(?<version>.+)$"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "SPLICE moves as one upgrade: the pin and its installed files",
+      "matchPackageNames": [
+        "{{SPLICE_REPOSITORY}}"
+      ],
+      "groupName": "SPLICE",
+      "allowedVersions": "!/-preview\\./"
+    }
+  ]
+}
