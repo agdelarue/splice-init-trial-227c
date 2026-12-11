@@ -17,7 +17,23 @@
     "learningsCollected": "learnings-collected",
     "upgrade": "splice-upgrade"
   },
-  "project": null,
+  "project": {
+    "owner": "agdelarue",
+    "number": 7,
+    "id": "PVT_kwHNmA3OAb4cOA",
+    "url": "https://github.com/users/agdelarue/projects/7",
+    "statusField": {
+      "id": "PVTSSF_lAHNmA3OAb4cOM4bYafO",
+      "options": {
+        "Draft": "f1354ec2",
+        "Approved": "47225704",
+        "Working": "fc66fbc0",
+        "Input needed": "268bec18",
+        "Merging": "8be78df6",
+        "Done": "4969b2bb"
+      }
+    }
+  },
   "delivery": {
     "trustedAuthors": [
       "agdelarue"
