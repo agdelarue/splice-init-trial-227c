@@ -1,0 +1,39 @@
+name: Preview Release Manual Promote
+run-name: "Promote ${{ inputs.preview }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: Preview tag to release (vX.Y.Z-preview.N); its exact commit becomes vX.Y.Z
+        required: true
+        type: string
+      bump:
+        description: Version later previews count toward, relative to this release
+        required: false
+        default: minor
+        type: choice
+        options: [minor, major, patch]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: promote-release
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+      actions: read
+    uses: ./.github/workflows/splice-release-promote.yml
+    with:
+      runs-on: "ubuntu-latest"
+      preview: ${{ inputs.preview }}
+      bump: ${{ inputs.bump }}
+    secrets:
+      # Optional: see preview-release.yml.
+      release_token: ${{ secrets.SPLICE_RELEASE_TOKEN }}

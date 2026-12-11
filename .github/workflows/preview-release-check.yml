@@ -1,0 +1,49 @@
+name: Preview Release Check
+# A reporter that cannot file fails its own run with an error annotation naming the unreported full run.
+
+on:
+  workflow_run:
+    workflows: ["Preview Release"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-ci-failure-reporting
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.repository.full_name == github.repository
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    uses: ./.github/workflows/splice-release-ready.yml
+    with:
+      runs-on: "ubuntu-latest"
+      run: ${{ github.event.workflow_run.id }}
+  report:
+    # Failed automatic runs only; dispatched and targeted runs are diagnosis and report nothing.
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      contains(fromJSON('["schedule", "push"]'), github.event.workflow_run.event) &&
+      github.event.workflow_run.repository.full_name == github.repository
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+      # Links candidate commits to their merged pull requests.
+      pull-requests: read
+    uses: ./.github/workflows/splice-full-failure.yml
+    with:
+      runs-on: "ubuntu-latest"
+      head: ${{ github.event.workflow_run.head_sha }}
+      run: ${{ format('{0}', github.event.workflow_run.id) }}
+      attempt: ${{ format('{0}', github.event.workflow_run.run_attempt) }}
+    secrets:
+      # Optional: a token that can write issues and the delivery Project, whose account is in
+      # delivery.trustedAuthors, so the reporter sets the failure contract Approved; otherwise the Assistant does.
+      project_token: ${{ secrets.SPLICE_PROJECT_TOKEN }}
