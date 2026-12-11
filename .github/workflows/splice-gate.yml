@@ -1,0 +1,55 @@
+name: SPLICE CI gate
+# Reusable (called by a SPLICE repository's PR Merge workflow, job `gate`, with `needs: ${{ toJSON(needs) }}`): passes
+# only when every applicable check succeeded and the gate depends on every job ci.suites and ci.alwaysJobs configure.
+# GitHub names it `gate / CI gate`, the config's ci.gateJob and the ruleset's required check.
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: >-
+          The runner for this workflow's jobs: a label such as ubuntu-latest, or a JSON list of labels for
+          self-hosted runners, such as ["self-hosted", "linux"] (config ci.runsOn)
+        required: false
+        default: ubuntu-latest
+        type: string
+      needs:
+        description: The caller gate job's `toJSON(needs)`
+        required: true
+        type: string
+      job:
+        description: >-
+          The caller's job id when that job is itself a configured suite job (a canary gate): it cannot depend on
+          itself, so the aggregation counts it as running
+        required: false
+        default: ""
+        type: string
+    outputs:
+      candidate:
+        description: Exact candidate whose applicable checks all succeeded
+        value: ${{ jobs.gate.outputs.candidate }}
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: CI gate
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: 5
+    outputs:
+      candidate: ${{ fromJSON(inputs.needs).scope.outputs.candidate }}
+    defaults:
+      run:
+        working-directory: repo
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: repo
+          persist-credentials: false
+      - name: Require every applicable check
+        env:
+          CI_NEEDS: ${{ inputs.needs }}
+          CI_SELF: ${{ inputs.job }}
+        run: python3 .github/skills/splice-cli/scripts/splice.py ci aggregate

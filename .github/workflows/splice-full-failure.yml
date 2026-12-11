@@ -1,0 +1,77 @@
+name: SPLICE full failure
+# Reusable (called by a SPLICE repository's Preview Release Check workflow, job `report`): files the full CI failure
+# contract, or comments on the open one. A reporter that cannot file fails its own run with an error annotation naming
+# the unreported full run.
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: >-
+          The runner for this workflow's jobs: a label such as ubuntu-latest, or a JSON list of labels for
+          self-hosted runners, such as ["self-hosted", "linux"] (config ci.runsOn)
+        required: false
+        default: ubuntu-latest
+        type: string
+      head:
+        description: The failed run's head commit
+        required: true
+        type: string
+      run:
+        description: The failed run's id
+        required: true
+        type: string
+      attempt:
+        description: The failed run's attempt
+        required: true
+        type: string
+    secrets:
+      project_token:
+        description: >-
+          Optional token with issues write and the delivery Project's write access, whose account is in
+          delivery.trustedAuthors: the reporter then puts the contract it files on the Project and approves it to Approved.
+          Without it the Factory Assistant does so on pickup.
+        required: false
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+  pull-requests: read
+
+jobs:
+  report:
+    name: Report
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: 15
+    env:
+      PROJECT_TOKEN: ${{ secrets.project_token }}
+    defaults:
+      run:
+        working-directory: repo
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          path: repo
+          persist-credentials: false
+      - name: File the full CI failure contract or comment on the open one
+        id: report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FAILED_HEAD: ${{ inputs.head }}
+          FAILED_RUN: ${{ inputs.run }}
+          FAILED_ATTEMPT: ${{ inputs.attempt }}
+        run: >-
+          python3 .github/skills/splice-cli/scripts/splice.py ci full-failure
+          --ref "$FAILED_HEAD" --run "$FAILED_RUN" --attempt "$FAILED_ATTEMPT"
+      - name: Set the filed contract Approved
+        if: steps.report.outputs.issue != '' && env.PROJECT_TOKEN != ''
+        env:
+          GH_TOKEN: ${{ secrets.project_token }}
+          ISSUE: ${{ steps.report.outputs.issue }}
+          FAILED_RUN: ${{ inputs.run }}
+        run: >-
+          python3 .github/skills/splice-cli/scripts/splice.py ci failure-ready
+          --issue "$ISSUE" --run "$FAILED_RUN"

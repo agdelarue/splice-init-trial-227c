@@ -1,0 +1,66 @@
+name: Preview Release
+# Targeted dispatches are named apart: they never count as a full validation of their commit or tag a preview.
+run-name: "${{ inputs.suites && 'Targeted CI' || 'Full CI' }} ${{ inputs.ref || github.sha }}"
+
+on:
+  # Every push to the default branch starts a run; select validates its head once the interval since the last
+  # started full validation has passed. Scheduled events may be delayed or dropped, so the hourly tick, off the top
+  # of the hour, is a backup that picks up a head an earlier run skipped.
+  push:
+    branches: [main]
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Exact default-branch commit to validate (empty selects the dispatched branch head)
+        type: string
+        default: ""
+      suites:
+        description: Optional comma-separated suites (a targeted run never tags a preview)
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+# Automatic runs execute one at a time, the newest pending run replacing an older one. Each dispatch runs in its own
+# group, so automatic runs never delay or replace it.
+concurrency:
+  group: ${{ github.event_name == 'workflow_dispatch' && format('full-ci-dispatch-{0}', github.run_id) || 'full-ci-automatic' }}
+  cancel-in-progress: false
+
+jobs:
+  select:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      # A run with nothing to test cancels itself instead of ending green with nothing tested.
+      actions: write
+    uses: ./.github/workflows/splice-full-select.yml
+    with:
+      runs-on: "ubuntu-latest"
+      ref: ${{ inputs.ref || github.sha }}
+  validate:
+    needs: select
+    if: needs.select.outputs.candidate != ''
+    uses: ./.github/workflows/pr-merge.yml
+    with:
+      ref: ${{ needs.select.outputs.candidate }}
+      suites: ${{ needs.select.outputs.suites }}
+  tag-preview:
+    needs: [select, validate]
+    if: needs.validate.result == 'success' && needs.select.outputs.suites == ''
+    permissions:
+      contents: write
+      actions: read
+    uses: ./.github/workflows/splice-preview-tag.yml
+    with:
+      runs-on: "ubuntu-latest"
+      candidate: ${{ needs.select.outputs.candidate }}
+      validated: ${{ needs.validate.outputs.validated_commit }}
+    secrets:
+      # Optional: a token with the `workflows` permission, plus contents write and actions read, so GitHub accepts a
+      # preview tag on a commit whose workflow files differ from every branch tip.
+      release_token: ${{ secrets.SPLICE_RELEASE_TOKEN }}

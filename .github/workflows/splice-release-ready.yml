@@ -1,0 +1,37 @@
+name: SPLICE release ready
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        type: string
+        default: ubuntu-latest
+      run:
+        description: Done full run that tagged a preview
+        type: number
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+jobs:
+  notify:
+    name: Release ready
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: repo
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: repo
+          persist-credentials: false
+      - name: Reconcile the release-ready notification
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FULL_RUN: ${{ inputs.run }}
+        run: python3 .github/skills/splice-cli/scripts/splice.py ci release-ready --run "$FULL_RUN"

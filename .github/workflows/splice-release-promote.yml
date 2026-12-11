@@ -1,0 +1,78 @@
+name: SPLICE promote
+# Reusable (called by a SPLICE repository's Preview Release Promote workflow, job `promote`, which grants
+# `contents: write`): verifies the preview, its release version and its full run, then tags the release on the
+# preview's commit and publishes it. Promote runs no tests: it refuses a preview whose own full run did not pass every
+# suite, full-only included.
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: >-
+          The runner for this workflow's jobs: a label such as ubuntu-latest, or a JSON list of labels for
+          self-hosted runners, such as ["self-hosted", "linux"] (config ci.runsOn)
+        required: false
+        default: ubuntu-latest
+        type: string
+      preview:
+        description: Preview tag to release (vX.Y.Z-preview.N)
+        required: true
+        type: string
+      bump:
+        description: Version later previews count toward (minor, major or patch)
+        required: false
+        default: minor
+        type: string
+    secrets:
+      release_token:
+        description: Optional token with the `workflows` permission, plus contents write and actions read
+        required: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  select:
+    name: Verify
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    defaults:
+      run:
+        working-directory: repo
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: repo
+          persist-credentials: false
+      - name: Verify the preview, its release version and its full run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIEW: ${{ inputs.preview }}
+        run: python3 .github/skills/splice-cli/scripts/splice.py ci promote-candidate --tag "$PREVIEW"
+  promote:
+    name: Promote
+    needs: select
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: repo
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: repo
+          persist-credentials: false
+      - name: Tag the release on the preview's commit and publish it
+        env:
+          GH_TOKEN: ${{ secrets.release_token || github.token }}
+          PREVIEW: ${{ inputs.preview }}
+          BUMP: ${{ inputs.bump }}
+        run: >-
+          python3 .github/skills/splice-cli/scripts/splice.py ci promote
+          --tag "$PREVIEW" --bump "$BUMP" --run "$GITHUB_RUN_ID"

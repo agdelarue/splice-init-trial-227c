@@ -1,0 +1,25 @@
+name: Preview Release Comment Promote
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promote-release
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    if: github.event.comment.body == '/promote' && !github.event.issue.pull_request && github.event.issue.state == 'open'
+    permissions:
+      contents: write
+      actions: read
+      issues: write
+    uses: ./.github/workflows/splice-promote.yml
+    with:
+      runs-on: "ubuntu-latest"
+    secrets:
+      release_token: ${{ secrets.SPLICE_RELEASE_TOKEN }}
